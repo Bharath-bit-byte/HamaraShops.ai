@@ -54,9 +54,9 @@ public class LocalFileStorageService implements FileStorageService {
 
             try {
                 Files.move(tempFile, targetPath, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-            } catch (AtomicMoveNotSupportedException e) {
-                log.debug("Atomic move not supported on current volume, falling back to replace existing: {}", e.getMessage());
-                Files.move(tempFile, targetPath, StandardCopyOption.REPLACE_EXISTING);
+            } catch (Exception e) {
+                log.debug("Atomic move failed or not supported on current volume, falling back to replace existing: {}", e.getMessage());
+                safeReplace(tempFile, targetPath);
             }
 
             log.info("Persisted {} bytes to file: {}", data.length, targetPath.toAbsolutePath().normalize());
@@ -113,9 +113,9 @@ public class LocalFileStorageService implements FileStorageService {
 
             try {
                 Files.move(tempFile, targetPath, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-            } catch (AtomicMoveNotSupportedException e) {
-                log.debug("Atomic move not supported on current volume, falling back to replace existing: {}", e.getMessage());
-                Files.move(tempFile, targetPath, StandardCopyOption.REPLACE_EXISTING);
+            } catch (Exception e) {
+                log.debug("Atomic move failed or not supported on current volume, falling back to replace existing: {}", e.getMessage());
+                safeReplace(tempFile, targetPath);
             }
 
             log.info("Persisted updated file content to: {}", targetPath.toAbsolutePath().normalize());
@@ -127,6 +127,24 @@ public class LocalFileStorageService implements FileStorageService {
                 }
             }
             lock.writeLock().unlock();
+        }
+    }
+
+    private void safeReplace(Path source, Path target) throws IOException {
+        for (int i = 0; i < 3; i++) {
+            try {
+                Files.move(source, target, StandardCopyOption.REPLACE_EXISTING);
+                return;
+            } catch (IOException e) {
+                if (i == 2) {
+                    throw e;
+                }
+                try {
+                    Thread.sleep(50);
+                } catch (InterruptedException ignored) {
+                    Thread.currentThread().interrupt();
+                }
+            }
         }
     }
 
@@ -147,28 +165,48 @@ public class LocalFileStorageService implements FileStorageService {
     }
 
     public Path resolvePath(String location) {
-        Path direct = Paths.get(location);
-        if (direct.isAbsolute()) {
-            return direct.normalize();
+        if (location == null || location.isBlank()) {
+            return Paths.get("Companies_Details.xlsx").toAbsolutePath().normalize();
         }
 
-        // 1. If running from workspace root and child module (auth-service) contains the target file/folder
-        Path childRelative = Paths.get("auth-service", location);
-        if (Files.exists(childRelative) || (Files.isDirectory(Paths.get("auth-service")) && !Files.exists(direct))) {
-            return childRelative.toAbsolutePath().normalize();
-        }
+        try {
+            Path direct = Paths.get(location);
+            if (direct.isAbsolute()) {
+                return direct.normalize();
+            }
 
-        // 2. If the file exists directly in CWD
-        if (Files.exists(direct)) {
+            // If location contains drive colon or starts with root slash, do not join relative module paths
+            if (location.contains(":") || location.startsWith("/") || location.startsWith("\\")) {
+                return direct.toAbsolutePath().normalize();
+            }
+
+            // 1. If running from workspace root and child module (auth-service) contains the target file/folder
+            try {
+                Path childRelative = Paths.get("auth-service", location);
+                if (Files.exists(childRelative) || (Files.isDirectory(Paths.get("auth-service")) && !Files.exists(direct))) {
+                    return childRelative.toAbsolutePath().normalize();
+                }
+            } catch (InvalidPathException ignored) {
+            }
+
+            // 2. If the file exists directly in CWD
+            if (Files.exists(direct)) {
+                return direct.toAbsolutePath().normalize();
+            }
+
+            // 3. If running inside auth-service submodule and parent root has the file (e.g. ../Companies_Details.xlsx)
+            try {
+                Path parentRelative = Paths.get("..", location);
+                if (Files.exists(parentRelative)) {
+                    return parentRelative.toAbsolutePath().normalize();
+                }
+            } catch (InvalidPathException ignored) {
+            }
+
             return direct.toAbsolutePath().normalize();
+        } catch (InvalidPathException e) {
+            log.warn("Invalid path format provided for location '{}': {}", location, e.getMessage());
+            return Paths.get(location).toAbsolutePath().normalize();
         }
-
-        // 3. If running inside auth-service submodule and parent root has the file (e.g. ../Companies_Details.xlsx)
-        Path parentRelative = Paths.get("..", location);
-        if (Files.exists(parentRelative)) {
-            return parentRelative.toAbsolutePath().normalize();
-        }
-
-        return direct.toAbsolutePath().normalize();
     }
 }
