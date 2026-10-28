@@ -15,6 +15,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ContentDisposition;
@@ -47,20 +48,38 @@ public class AuthController {
     private final ExcelUserStorageService excelUserStorageService;
     private final String frontendUrl;
     private final boolean cookieSecure;
+    private final String cookieSameSite;
 
+    @Autowired
     public AuthController(
             LinkedInOidcService linkedInOidcService,
             UserService userService,
             JwtTokenService jwtTokenService,
             ExcelUserStorageService excelUserStorageService,
             @Value("${app.frontend-url:http://localhost:5173}") String frontendUrl,
-            @Value("${app.cookie-secure:false}") boolean cookieSecure) {
+            @Value("${app.cookie-secure:false}") boolean cookieSecure,
+            @Value("${app.cookie-samesite:}") String cookieSameSite) {
         this.linkedInOidcService = linkedInOidcService;
         this.userService = userService;
         this.jwtTokenService = jwtTokenService;
         this.excelUserStorageService = excelUserStorageService;
         this.frontendUrl = frontendUrl;
         this.cookieSecure = cookieSecure;
+        if (cookieSameSite != null && !cookieSameSite.isBlank()) {
+            this.cookieSameSite = cookieSameSite.trim();
+        } else {
+            this.cookieSameSite = cookieSecure ? "None" : "Lax";
+        }
+    }
+
+    public AuthController(
+            LinkedInOidcService linkedInOidcService,
+            UserService userService,
+            JwtTokenService jwtTokenService,
+            ExcelUserStorageService excelUserStorageService,
+            String frontendUrl,
+            boolean cookieSecure) {
+        this(linkedInOidcService, userService, jwtTokenService, excelUserStorageService, frontendUrl, cookieSecure, null);
     }
 
     /**
@@ -74,12 +93,12 @@ public class AuthController {
 
         OAuthState oauthState = linkedInOidcService.createAuthorizationRequest(redirect);
 
-        // Store anti-CSRF state & nonce in HttpOnly SameSite=Lax cookie (15 minutes)
+        // Store anti-CSRF state & nonce in HttpOnly cookie (15 minutes)
         ResponseCookie stateCookie = ResponseCookie.from(STATE_COOKIE_NAME, oauthState.getCookieValue())
                 .httpOnly(true)
                 .secure(cookieSecure)
                 .path("/api/v1/auth")
-                .sameSite("Lax")
+                .sameSite(cookieSameSite)
                 .maxAge(900)
                 .build();
 
@@ -101,7 +120,7 @@ public class AuthController {
                 .httpOnly(true)
                 .secure(cookieSecure)
                 .path("/api/v1/auth")
-                .sameSite("Lax")
+                .sameSite(cookieSameSite)
                 .maxAge(900)
                 .build();
 
@@ -202,12 +221,12 @@ public class AuthController {
         String token = jwtTokenService.generateToken(user);
         long maxAgeSeconds = jwtTokenService.getExpirationMs() / 1000;
 
-        // Set HttpOnly, SameSite=Lax, Secure session cookie
+        // Set HttpOnly, Secure session cookie with dynamic SameSite
         ResponseCookie authCookie = ResponseCookie.from(JwtAuthenticationFilter.AUTH_COOKIE_NAME, token)
                 .httpOnly(true)
                 .secure(cookieSecure)
                 .path("/")
-                .sameSite("Lax")
+                .sameSite(cookieSameSite)
                 .maxAge(maxAgeSeconds)
                 .build();
 
@@ -285,7 +304,7 @@ public class AuthController {
                 .httpOnly(true)
                 .secure(cookieSecure)
                 .path("/")
-                .sameSite("Lax")
+                .sameSite(cookieSameSite)
                 .maxAge(0)
                 .build();
 
@@ -298,7 +317,7 @@ public class AuthController {
                 .httpOnly(true)
                 .secure(cookieSecure)
                 .path("/api/v1/auth")
-                .sameSite("Lax")
+                .sameSite(cookieSameSite)
                 .maxAge(0)
                 .build();
         response.addHeader(HttpHeaders.SET_COOKIE, clearState.toString());

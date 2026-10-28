@@ -3,12 +3,27 @@ kind: Service
 metadata:
   name: contact-service
   labels:
-    cloud.googleapis.com/location: us-central1
+    cloud.googleapis.com/location: <REGION>
+    app.kubernetes.io/name: contact-service
 spec:
   template:
+    metadata:
+      annotations:
+        autoscaling.knative.dev/minScale: "1"
+        autoscaling.knative.dev/maxScale: "10"
+        run.googleapis.com/cpu-throttling: "false"
     spec:
+      containerConcurrency: 80
+      timeoutSeconds: 300
       containers:
-        - image: us-central1-docker.pkg.dev/hamarashops-ai/services/contact-service:latest
+        - image: <REGION>-docker.pkg.dev/<PROJECT_ID>/<IMAGE_REPOSITORY>/contact-service:<IMAGE_TAG>
+          ports:
+            - name: http1
+              containerPort: 8080
+          resources:
+            limits:
+              cpu: "1000m"
+              memory: "512Mi"
           env:
             - name: SPRING_PROFILES_ACTIVE
               value: "cloud"
@@ -21,7 +36,3 @@ spec:
                 secretKeyRef:
                   name: resend-api-key
                   key: latest
-          resources:
-            limits:
-              memory: 512Mi
-              cpu: 1000m

@@ -27,6 +27,8 @@ spec:
           env:
             - name: SPRING_PROFILES_ACTIVE
               value: "cloud"
+            - name: FRONTEND_URL
+              value: "<DEPLOYED_FRONTEND_URL>"
             - name: CONTENT_SERVICE_URL
               value: "<DEPLOYED_CONTENT_SERVICE_URL>"
             - name: BUSINESS_SERVICE_URL

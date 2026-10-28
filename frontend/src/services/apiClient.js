@@ -1,6 +1,10 @@
 import axios from 'axios';
 
-export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api/v1';
+// Resolve API Gateway URL: runtime window.__ENV__ takes precedence, then build-time Vite env, then localhost fallback
+export const API_BASE_URL =
+  (typeof window !== 'undefined' && window.__ENV__?.VITE_API_BASE_URL && window.__ENV__.VITE_API_BASE_URL.trim() !== '')
+    ? window.__ENV__.VITE_API_BASE_URL.trim()
+    : (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api/v1');
 
 export const apiClient = axios.create({
   baseURL: API_BASE_URL,

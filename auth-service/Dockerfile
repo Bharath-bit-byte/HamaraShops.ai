@@ -9,7 +9,7 @@ RUN mvn clean package -DskipTests
 # Runtime Stage
 FROM eclipse-temurin:21-jre-alpine
 WORKDIR /app
-ENV PORT=8084
+ENV PORT=8080
 COPY --from=builder /app/target/auth-service-0.0.1-SNAPSHOT.jar app.jar
-EXPOSE 8084
+EXPOSE 8080
 ENTRYPOINT ["java", "-jar", "app.jar"]

@@ -1,6 +1,7 @@
 # Google Cloud Run production configuration
 server:
-  port: ${PORT:8084}
+  port: ${PORT:8080}
+  shutdown: graceful
 
 storage:
   type: ${STORAGE_TYPE:GCS}
@@ -10,8 +11,9 @@ storage:
     excel-path: ${GCS_EXCEL_PATH:auth/Companies_Details.xlsx}
 
 linkedin:
-  redirect-uri: ${LINKEDIN_REDIRECT_URI:https://www.hamarashops.ai/api/v1/auth/linkedin/callback}
+  redirect-uri: ${LINKEDIN_REDIRECT_URI:https://hamarashops.com/api/v1/auth/linkedin/callback}
 
 app:
   frontend-url: ${FRONTEND_URL:https://hamarashops.com}
-  cookie-secure: true
+  cookie-secure: ${COOKIE_SECURE:true}
+  cookie-samesite: ${COOKIE_SAMESITE:None}

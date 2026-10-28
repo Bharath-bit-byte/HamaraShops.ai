@@ -1,0 +1,16 @@
+**/target/
+**/node_modules/
+**/dist/
+.git/
+.gitignore
+.gitattributes
+.env
+.env.*
+!.env.example
+data/
+**/data/
+*.xlsx
+*.xls
+*.log
+.DS_Store
+Thumbs.db
